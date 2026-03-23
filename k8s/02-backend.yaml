@@ -1,0 +1,67 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-monitor-backend
+  namespace: k8s-monitor
+  labels:
+    app: k8s-monitor-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-monitor-backend
+  template:
+    metadata:
+      labels:
+        app: k8s-monitor-backend
+    spec:
+      serviceAccountName: k8s-monitor-sa
+      containers:
+        - name: backend
+          image: your-registry/k8s-monitor-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          volumeMounts:
+            - name: db-storage
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: db-storage
+          persistentVolumeClaim:
+            claimName: k8s-monitor-db
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-monitor-backend
+  namespace: k8s-monitor
+spec:
+  selector:
+    app: k8s-monitor-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

@@ -1,0 +1,71 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-monitor-frontend
+  namespace: k8s-monitor
+  labels:
+    app: k8s-monitor-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-monitor-frontend
+  template:
+    metadata:
+      labels:
+        app: k8s-monitor-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: your-registry/k8s-monitor-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-monitor-frontend
+  namespace: k8s-monitor
+spec:
+  selector:
+    app: k8s-monitor-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: k8s-monitor-ingress
+  namespace: k8s-monitor
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - host: k8s-monitor.yourdomain.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: k8s-monitor-frontend
+                port:
+                  number: 80
